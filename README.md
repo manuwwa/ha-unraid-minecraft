@@ -17,10 +17,23 @@ It creates one device where you pick a server from a list and control it. Only o
    - Value: the name shown in the list, e.g. `Minecolonies Create` (unique per server)
 
 ## Installation
-1. Run `git clone https://github.com/TWOJ_LOGIN/ha-unraid-minecraft.git` and copy `custom_components/minecraft_manager` to `/config/custom_components/`.
-2. Restart Home Assistant.
-3. Settings -> Devices & services -> Add integration -> Minecraft Server Manager.
-4. Enter the Unraid IP address and API key.
+
+### HACS (recommended)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=manuwwa&repository=ha-unraid-minecraft&category=integration)
+
+Click the button above, or add it by hand:
+
+1. Open HACS -> three-dot menu -> **Custom repositories**.
+2. Repository: `https://github.com/manuwwa/ha-unraid-minecraft`, type: **Integration**.
+3. Find **Minecraft Server Manager**, click **Download**.
+4. Restart Home Assistant.
+
+### Manual
+Copy `custom_components/minecraft_manager` to `/config/custom_components/` and restart Home Assistant.
+
+## Configuration
+1. Settings -> Devices & services -> **Add integration** -> Minecraft Server Manager.
+2. Enter the Unraid IP address and API key.
 
 To add a server, add the label. A removed server disappears from the list on the next refresh (every 15 s).
 
@@ -55,3 +68,7 @@ logger:
 
 ## Status
 Version 0.1.0, untested on a live instance (syntax checked only).
+
+## Releasing
+Bump `version` in `manifest.json`, commit, then `git tag v0.1.0 && git push origin main v0.1.0`.
+The repository is mirrored to GitHub, where a workflow publishes the release.

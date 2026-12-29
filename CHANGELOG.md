@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-12-29
+
+### Fixed
+- Setup no longer fails when the Unraid address is entered with `http://` or a path
+
 ## 0.1.0 - 2026-12-29
 Initial release.
 

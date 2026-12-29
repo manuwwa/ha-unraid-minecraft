@@ -30,7 +30,8 @@ class Manager(DataUpdateCoordinator):
     def __init__(self, hass, entry):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
                          update_interval=timedelta(seconds=15))
-        self.url = f"http://{entry.data['host']}/graphql"
+        host = entry.data["host"].strip().split("://")[-1].split("/")[0]
+        self.url = f"http://{host}/graphql"
         self.key = entry.data["api_key"]
         self.session = async_get_clientsession(hass)
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")

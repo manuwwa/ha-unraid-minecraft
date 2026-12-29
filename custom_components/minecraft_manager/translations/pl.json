@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "host": "Adres IP Unraida",
+          "api_key": "Klucz API"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Już skonfigurowano"
+    }
+  },
+  "entity": {
+    "select": {
+      "server": {
+        "name": "Serwer"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Zasilanie"
+      }
+    },
+    "update": {
+      "update": {
+        "name": "Aktualizacja"
+      }
+    },
+    "button": {
+      "check": {
+        "name": "Sprawdź aktualizacje"
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "Stan",
+        "state": {
+          "running": "Działa",
+          "exited": "Zatrzymany",
+          "paused": "Wstrzymany"
+        }
+      },
+      "uptime": {
+        "name": "Czas działania"
+      },
+      "cpu": {
+        "name": "CPU"
+      },
+      "ram": {
+        "name": "RAM"
+      },
+      "ram_pct": {
+        "name": "Użycie RAM"
+      },
+      "net": {
+        "name": "Sieć (odebrane / wysłane)"
+      },
+      "disk": {
+        "name": "Dysk (odczyt / zapis)"
+      },
+      "image": {
+        "name": "Obraz"
+      }
+    }
+  }
+}

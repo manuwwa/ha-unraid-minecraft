@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "data": {
+          "host": "Unraid IP address",
+          "api_key": "API key"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Already configured"
+    }
+  },
+  "entity": {
+    "select": {
+      "server": {
+        "name": "Server"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Power"
+      }
+    },
+    "update": {
+      "update": {
+        "name": "Update"
+      }
+    },
+    "button": {
+      "check": {
+        "name": "Check for updates"
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "State",
+        "state": {
+          "running": "Running",
+          "exited": "Stopped",
+          "paused": "Paused"
+        }
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "cpu": {
+        "name": "CPU"
+      },
+      "ram": {
+        "name": "RAM"
+      },
+      "ram_pct": {
+        "name": "RAM usage"
+      },
+      "net": {
+        "name": "Network (received / sent)"
+      },
+      "disk": {
+        "name": "Disk (read / write)"
+      },
+      "image": {
+        "name": "Image"
+      }
+    }
+  }
+}

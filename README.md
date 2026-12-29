@@ -35,7 +35,7 @@ Copy `custom_components/minecraft_manager` to `/config/custom_components/` and r
 1. Settings -> Devices & services -> **Add integration** -> Minecraft Server Manager.
 2. Enter the Unraid IP address and API key.
 
-To add a server, add the label. A removed server disappears from the list on the next refresh (every 15 s).
+After adding, removing or editing a container, press **Refresh server list**. Status is polled every 60 s.
 
 ## Entities
 | Entity | Description |
@@ -43,9 +43,10 @@ To add a server, add the label. A removed server disappears from the list on the
 | Server (select) | Picks a server; selecting does not start anything |
 | Power (switch) | Starts the selected server (stops other labelled ones first) or stops it |
 | Update (update) | Shows whether a new Docker image is available and installs it |
+| Refresh server list (button) | Looks for labelled containers |
 | Check for updates (button) | Refreshes image information |
 | State, Uptime, Image (sensor) | Container details |
-| CPU, RAM, RAM usage, Network, Disk (sensor) | Live stats of a running server (WebSocket) |
+| CPU, RAM, RAM usage, Network, Disk (sensor) | Live stats of a running server (WebSocket), disabled by default |
 
 All entities refer to the currently selected server.
 
@@ -72,4 +73,3 @@ Version 0.1.0, untested on a live instance (syntax checked only).
 ## Releasing
 Bump `version` in `manifest.json`, commit, then `git tag v0.1.0 && git push origin main v0.1.0`.
 The repository is mirrored to GitHub, where a workflow publishes the release.
-

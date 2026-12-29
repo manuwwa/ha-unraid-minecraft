@@ -11,8 +11,12 @@ class ServerSelect(ManagerEntity, SelectEntity):
     _attr_icon = "mdi:minecraft"
 
     @property
+    def available(self):
+        return bool(self.coordinator.servers)
+
+    @property
     def options(self):
-        return sorted(self.coordinator.data)
+        return sorted(self.coordinator.servers)
 
     @property
     def current_option(self):

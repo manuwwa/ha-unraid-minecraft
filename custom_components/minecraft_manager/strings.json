@@ -31,6 +31,9 @@
     "button": {
       "check": {
         "name": "Check for updates"
+      },
+      "refresh": {
+        "name": "Refresh server list"
       }
     },
     "sensor": {

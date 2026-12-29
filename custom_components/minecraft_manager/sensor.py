@@ -3,6 +3,8 @@ from homeassistant.components.sensor import SensorEntity
 from .coordinator import to_gib
 from .entity import ManagerEntity
 
+STATS_KEYS = {"cpu", "ram", "ram_pct", "net", "disk"}
+
 # key, unit, icon, value(server, stats)
 SENSORS = [
     ("state", None, "mdi:server", lambda s, t: s["state"].lower()),
@@ -28,6 +30,17 @@ class ServerSensor(ManagerEntity, SensorEntity):
         self._attr_native_unit_of_measurement = unit
         self._attr_icon = icon
         self._value = value
+        self._uses_stats = key in STATS_KEYS
+        self._attr_entity_registry_enabled_default = not self._uses_stats
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        if self._uses_stats:
+            self.coordinator.stats_users += 1
+
+    async def async_will_remove_from_hass(self):
+        if self._uses_stats:
+            self.coordinator.stats_users -= 1
 
     @property
     def native_value(self):

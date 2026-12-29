@@ -4,12 +4,23 @@ from .entity import ManagerEntity
 
 
 async def async_setup_entry(hass, entry, add):
-    add([CheckUpdates(entry.runtime_data, "check")])
+    add([RefreshServers(entry.runtime_data, "refresh"),
+         CheckUpdates(entry.runtime_data, "check")])
+
+
+class RefreshServers(ManagerEntity, ButtonEntity):
+    _attr_icon = "mdi:magnify"
+
+    @property
+    def available(self):
+        return True
+
+    async def async_press(self):
+        await self.coordinator.refresh_servers()
 
 
 class CheckUpdates(ManagerEntity, ButtonEntity):
     _attr_icon = "mdi:refresh"
 
     async def async_press(self):
-        await self.coordinator.gql("mutation { refreshDockerDigests }", timeout=180)
-        await self.coordinator.async_refresh()
+        await self.coordinator.check_updates()

@@ -12,10 +12,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import DOMAIN, LABEL
 
 _LOGGER = logging.getLogger(__name__)
-QUERY = "{ docker { containers { id names image imageId state status labels isUpdateAvailable } } }"
+INTERVAL = timedelta(seconds=60)
+DISCOVER = "{ docker { containers(skipCache: true) { id names labels } } }"
+STATUS_FIELDS = "id state status image imageId"
 STATS = "subscription { dockerContainerStats { id cpuPercent memUsage memPercent netIO blockIO } }"
 UNITS = {"B": 1, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9,
          "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4}
+ERRORS = (ClientError, TimeoutError, ValueError, HomeAssistantError)
 
 
 def to_gib(text):
@@ -29,42 +32,73 @@ def to_gib(text):
 class Manager(DataUpdateCoordinator):
     def __init__(self, hass, entry):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
-                         update_interval=timedelta(seconds=15))
+                         update_interval=INTERVAL)
         host = entry.data["host"].strip().split("://")[-1].split("/")[0]
         self.url = f"http://{host}/graphql"
         self.key = entry.data["api_key"]
         self.session = async_get_clientsession(hass)
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self.servers = {}  # name -> container id, filled by discover()
         self.selected = None
+        self.updates = {}  # container id -> bool, filled by check_updates()
         self.stats = {}
+        self.stats_users = 0  # enabled stats entities
         self.lock = asyncio.Lock()
 
-    async def gql(self, query, variables=None, timeout=30):
+    async def load(self):
+        saved = await self.store.async_load() or {}
+        self.servers = saved.get("servers", {})
+        self.selected = saved.get("selected")
+        if not self.servers:
+            try:
+                await self.discover()
+            except ERRORS as err:
+                _LOGGER.warning("Discovery failed: %s %s", type(err).__name__, err)
+
+    async def save(self):
+        await self.store.async_save({"servers": self.servers, "selected": self.selected})
+
+    async def gql(self, query, variables=None, timeout=30, partial=False):
         async with self.session.post(
             self.url, json={"query": query, "variables": variables or {}},
             headers={"x-api-key": self.key}, timeout=ClientTimeout(total=timeout),
         ) as response:
             body = await response.json(content_type=None)
-        if body.get("errors"):
+        data = body.get("data")
+        if body.get("errors") and not (partial and data):
             raise HomeAssistantError(body["errors"][0]["message"])
-        return body["data"]
+        return data
+
+    async def discover(self):
+        """List all containers once and remember the labelled ones."""
+        data = await self.gql(DISCOVER, timeout=60)
+        self.servers = {c["labels"][LABEL]: c["id"] for c in data["docker"]["containers"]
+                        if (c.get("labels") or {}).get(LABEL)}
+        if self.selected not in self.servers:
+            self.selected = min(self.servers, default=None)
+        await self.save()
 
     async def _async_update_data(self):
+        """Ask only for the status of the remembered containers."""
+        if not self.servers:
+            return {}
+        names = list(self.servers)
+        args = ", ".join(f"$id{i}: PrefixedID!" for i in range(len(names)))
+        fields = " ".join(f"s{i}: container(id: $id{i}) {{ {STATUS_FIELDS} }}"
+                          for i in range(len(names)))
         try:
-            data = await self.gql(QUERY)
-        except (ClientError, TimeoutError, ValueError, HomeAssistantError) as err:
-            raise UpdateFailed(str(err)) from err
-        servers = {c["labels"][LABEL]: c for c in data["docker"]["containers"]
-                   if (c.get("labels") or {}).get(LABEL)}
-        if self.selected not in servers:
-            running = [n for n, c in servers.items() if c["state"] == "RUNNING"]
-            self.selected = (running or sorted(servers) or [None])[0]
-        await self._read_stats(servers.get(self.selected))
-        return servers
+            data = await self.gql(
+                f"query ({args}) {{ docker {{ {fields} }} }}",
+                {f"id{i}": self.servers[n] for i, n in enumerate(names)}, partial=True)
+            result = {n: data["docker"][f"s{i}"] for i, n in enumerate(names)}
+        except (*ERRORS, KeyError, TypeError) as err:
+            raise UpdateFailed(f"{type(err).__name__}: {err}") from err
+        await self._read_stats(result.get(self.selected))
+        return result
 
     async def _read_stats(self, server):
         self.stats = {}
-        if not server or server["state"] != "RUNNING":
+        if not self.stats_users or not server or server["state"] != "RUNNING":
             return
         wanted = server["id"].split(":")[-1]
         try:
@@ -97,8 +131,23 @@ class Manager(DataUpdateCoordinator):
 
     async def select(self, name):
         self.selected = name
-        await self.store.async_save({"selected": name})
+        await self.save()
         await self.async_refresh()
+
+    async def refresh_servers(self):
+        async with self.lock:
+            await self.discover()
+            await self.async_refresh()
+
+    async def check_updates(self):
+        async with self.lock:
+            container_id = self.server["id"]
+            await self.gql("mutation { refreshDockerDigests }", timeout=180)
+            data = await self.gql(
+                "query ($id: PrefixedID!) { docker { container(id: $id) { isUpdateAvailable } } }",
+                {"id": container_id}, timeout=60)
+            self.updates[container_id] = data["docker"]["container"]["isUpdateAvailable"]
+            self.async_update_listeners()
 
     async def action(self, action, container_id, timeout=90):
         await self.gql(
@@ -109,9 +158,11 @@ class Manager(DataUpdateCoordinator):
         async with self.lock:
             name = self.selected
             await self.async_refresh()
+            if not self.last_update_success or not self.data.get(name):
+                raise HomeAssistantError("Server not found, refresh the server list")
             target = self.data[name]
             for other in self.data.values():
-                if other["state"] == "RUNNING" and other["id"] != target["id"]:
+                if other and other["state"] == "RUNNING" and other["id"] != target["id"]:
                     await self.action("stop", other["id"])
             if target["state"] != "RUNNING":
                 await self.action("start", target["id"])
@@ -120,4 +171,11 @@ class Manager(DataUpdateCoordinator):
     async def stop(self):
         async with self.lock:
             await self.action("stop", self.server["id"])
+            await self.async_refresh()
+
+    async def update_server(self):
+        async with self.lock:
+            await self.action("updateContainer", self.server["id"], timeout=900)
+            self.updates.clear()
+            await self.discover()  # the container gets a new id
             await self.async_refresh()

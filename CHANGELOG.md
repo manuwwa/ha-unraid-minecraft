@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-12-29
+
+### Changed
+- The server list is discovered once and refreshed only with the new button
+- Only the status of labelled containers is polled, every 60 seconds
+- Update status is checked only on demand
+- Live stats sensors are disabled by default
+
 ## 0.1.1 - 2026-12-29
 
 ### Fixed

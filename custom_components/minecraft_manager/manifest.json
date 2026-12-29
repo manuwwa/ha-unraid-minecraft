@@ -1,1 +1,14 @@
-{"domain":"minecraft_manager","name":"Minecraft Server Manager","version":"0.1.0","config_flow":true,"documentation":"https://github.com/TWOJ_LOGIN/ha-unraid-minecraft","iot_class":"local_polling","integration_type":"device","requirements":[]}
+{
+  "domain": "minecraft_manager",
+  "name": "Minecraft Server Manager",
+  "codeowners": [
+    "@manuwwa"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/manuwwa/ha-unraid-minecraft",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/manuwwa/ha-unraid-minecraft/issues",
+  "requirements": [],
+  "version": "0.2.0"
+}

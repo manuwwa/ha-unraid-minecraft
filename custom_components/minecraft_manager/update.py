@@ -20,13 +20,10 @@ class ServerUpdate(ManagerEntity, UpdateEntity):
 
     @property
     def latest_version(self):
-        available = self.coordinator.server.get("isUpdateAvailable")
+        available = self.coordinator.updates.get(self.coordinator.server["id"])
         if available is None:
             return None
         return "new image" if available else self.installed_version
 
     async def async_install(self, version, backup, **kwargs):
-        async with self.coordinator.lock:
-            await self.coordinator.action(
-                "updateContainer", self.coordinator.server["id"], timeout=900)
-            await self.coordinator.async_refresh()
+        await self.coordinator.update_server()

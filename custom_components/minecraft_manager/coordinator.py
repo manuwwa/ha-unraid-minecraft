@@ -1,6 +1,8 @@
 import asyncio
+import json
 import logging
 import re
+import time
 from datetime import timedelta
 
 from aiohttp import ClientError, ClientTimeout
@@ -10,12 +12,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, LABEL
+from .queries import DISCOVER, STATS, STATUS_FIELDS
 
 _LOGGER = logging.getLogger(__name__)
 INTERVAL = timedelta(seconds=60)
-DISCOVER = "{ docker { containers(skipCache: true) { id names labels } } }"
-STATUS_FIELDS = "id state status image imageId"
-STATS = "subscription { dockerContainerStats { id cpuPercent memUsage memPercent netIO blockIO } }"
 UNITS = {"B": 1, "kB": 1e3, "KB": 1e3, "MB": 1e6, "GB": 1e9,
          "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4}
 ERRORS = (ClientError, TimeoutError, ValueError, HomeAssistantError)
@@ -59,14 +59,32 @@ class Manager(DataUpdateCoordinator):
         await self.store.async_save({"servers": self.servers, "selected": self.selected})
 
     async def gql(self, query, variables=None, timeout=30, partial=False):
-        async with self.session.post(
-            self.url, json={"query": query, "variables": variables or {}},
-            headers={"x-api-key": self.key}, timeout=ClientTimeout(total=timeout),
-        ) as response:
-            body = await response.json(content_type=None)
-        data = body.get("data")
-        if body.get("errors") and not (partial and data):
-            raise HomeAssistantError(body["errors"][0]["message"])
+        _LOGGER.debug("Request to %s: %s variables=%s", self.url, query, variables)
+        started = time.monotonic()
+        try:
+            async with self.session.post(
+                self.url, json={"query": query, "variables": variables or {}},
+                headers={"x-api-key": self.key}, timeout=ClientTimeout(total=timeout),
+            ) as response:
+                status, text = response.status, await response.text()
+        except (ClientError, TimeoutError) as err:
+            _LOGGER.warning("Request failed after %.1f s: %s %s, query: %s",
+                            time.monotonic() - started, type(err).__name__, err, query)
+            raise
+        _LOGGER.debug("Response %s in %.1f s: %s",
+                      status, time.monotonic() - started, text[:2000])
+        try:
+            body = json.loads(text)
+            data, errors = body.get("data"), body.get("errors")
+        except (ValueError, AttributeError) as err:
+            raise HomeAssistantError(f"HTTP {status}, not a GraphQL response: {text[:200]}") from err
+        if errors:
+            messages = "; ".join(str(e.get("message")) for e in errors)
+            _LOGGER.warning("API errors (HTTP %s): %s, query: %s", status, messages, query)
+            if not (partial and data):
+                raise HomeAssistantError(messages)
+        elif status >= 400 or data is None:
+            raise HomeAssistantError(f"HTTP {status}: {text[:200]}")
         return data
 
     async def discover(self):
@@ -74,6 +92,10 @@ class Manager(DataUpdateCoordinator):
         data = await self.gql(DISCOVER, timeout=60)
         self.servers = {c["labels"][LABEL]: c["id"] for c in data["docker"]["containers"]
                         if (c.get("labels") or {}).get(LABEL)}
+        _LOGGER.info("Discovery: %d containers, labelled: %s",
+                     len(data["docker"]["containers"]), list(self.servers) or "none")
+        if not self.servers:
+            _LOGGER.warning("No container has the '%s' label", LABEL)
         if self.selected not in self.servers:
             self.selected = min(self.servers, default=None)
         await self.save()
@@ -93,6 +115,9 @@ class Manager(DataUpdateCoordinator):
             result = {n: data["docker"][f"s{i}"] for i, n in enumerate(names)}
         except (*ERRORS, KeyError, TypeError) as err:
             raise UpdateFailed(f"{type(err).__name__}: {err}") from err
+        missing = [n for n, c in result.items() if not c]
+        if missing:
+            _LOGGER.warning("Containers not found: %s. Refresh the server list", missing)
         await self._read_stats(result.get(self.selected))
         return result
 

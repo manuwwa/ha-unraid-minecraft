@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2 - 2026-12-30
+
+### Added
+- New integration icon
+- Read-only live tests with a Gitea Actions workflow
+
+### Changed
+- GraphQL queries moved to a shared module
+
 ## 0.2.0 - 2026-12-29
 
 ### Changed

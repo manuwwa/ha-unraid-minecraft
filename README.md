@@ -105,3 +105,6 @@ Alternatively, run on Unraid: `docker ps -a --no-trunc -q -f name=NAME`
 ### Gitea Actions
 `.gitea/workflows/tests.yml` runs the tests on every push to `main`. It needs a Gitea runner with network access to Unraid and the three variables above stored as repository secrets.
 Do not run the runner on the production server: a runner with access to the Docker socket can control the whole host.
+
+## Disclaimer
+This is an unofficial project. It is not approved by or associated with Mojang, Microsoft or Lime Technology (Unraid). All trademarks belong to their owners.

@@ -68,7 +68,7 @@ logger:
 ```
 
 ## Status
-Version 0.1.0, untested on a live instance (syntax checked only).
+Stable since 1.0.0.
 
 ## Releasing
 Bump `version` in `manifest.json`, commit, then `git tag v0.1.0 && git push origin main v0.1.0`.

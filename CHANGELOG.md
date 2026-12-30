@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0 - 2026-12-30
+
+First stable release: server discovery, selection, start/stop, status, update check and read-only live tests.
+
 ## 0.3.0 - 2026-12-30
 
 ### Added

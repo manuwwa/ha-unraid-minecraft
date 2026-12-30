@@ -118,6 +118,10 @@ class Manager(DataUpdateCoordinator):
         missing = [n for n, c in result.items() if not c]
         if missing:
             _LOGGER.warning("Containers not found: %s. Refresh the server list", missing)
+        running = self.running(result)
+        if running and self.selected not in running:
+            self.selected = running[0]
+            await self.save()
         await self._read_stats(result.get(self.selected))
         return result
 
@@ -154,7 +158,15 @@ class Manager(DataUpdateCoordinator):
     def server(self):
         return (self.data or {}).get(self.selected)
 
+    @staticmethod
+    def running(servers):
+        return [n for n, c in (servers or {}).items() if c and c["state"] == "RUNNING"]
+
     async def select(self, name):
+        await self.async_refresh()
+        running = self.running(self.data)
+        if running and name not in running:
+            raise HomeAssistantError(f"Stop {running[0]} before choosing another server")
         self.selected = name
         await self.save()
         await self.async_refresh()
@@ -165,14 +177,33 @@ class Manager(DataUpdateCoordinator):
             await self.async_refresh()
 
     async def check_updates(self):
-        async with self.lock:
-            container_id = self.server["id"]
+        """Lazy background check, it must never disturb status polling."""
+        if not self.servers:
+            return
+        ids = list(self.servers.values())
+        try:
             await self.gql("mutation { refreshDockerDigests }", timeout=180)
-            data = await self.gql(
-                "query ($id: PrefixedID!) { docker { container(id: $id) { isUpdateAvailable } } }",
-                {"id": container_id}, timeout=60)
-            self.updates[container_id] = data["docker"]["container"]["isUpdateAvailable"]
-            self.async_update_listeners()
+        except ERRORS as err:
+            _LOGGER.warning("Could not refresh image digests: %s %s", type(err).__name__, err)
+        args = ", ".join(f"$id{i}: PrefixedID!" for i in range(len(ids)))
+        fields = " ".join(f"s{i}: container(id: $id{i}) {{ isUpdateAvailable }}"
+                          for i in range(len(ids)))
+        try:
+            data = await self.gql(f"query ({args}) {{ docker {{ {fields} }} }}",
+                                  {f"id{i}": x for i, x in enumerate(ids)},
+                                  timeout=120, partial=True)
+            for i, container_id in enumerate(ids):
+                found = data["docker"][f"s{i}"]
+                if found:
+                    self.updates[container_id] = found["isUpdateAvailable"]
+        except (*ERRORS, KeyError, TypeError) as err:
+            _LOGGER.warning("Update check failed: %s %s", type(err).__name__, err)
+            return
+        self.async_update_listeners()
+
+    @property
+    def update_available(self):
+        return self.updates.get(self.server["id"]) if self.server else None
 
     async def action(self, action, container_id, timeout=90):
         await self.gql(
@@ -200,7 +231,11 @@ class Manager(DataUpdateCoordinator):
 
     async def update_server(self):
         async with self.lock:
-            await self.action("updateContainer", self.server["id"], timeout=900)
-            self.updates.clear()
+            name = self.selected
+            old_id = self.server["id"]
+            await self.action("updateContainer", old_id, timeout=900)
+            self.updates.pop(old_id, None)
             await self.discover()  # the container gets a new id
+            if name in self.servers:
+                self.updates[self.servers[name]] = False
             await self.async_refresh()

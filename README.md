@@ -40,11 +40,11 @@ After adding, removing or editing a container, press **Refresh server list**. St
 ## Entities
 | Entity | Description |
 |---|---|
-| Server (select) | Picks a server; selecting does not start anything |
+| Server (select) | Picks a server; selecting does not start anything. The running server is selected automatically and cannot be changed until it stops |
 | Power (switch) | Starts the selected server (stops other labelled ones first) or stops it |
-| Update (update) | Shows whether a new Docker image is available and installs it |
+| Update available (binary sensor) | New Docker image for the selected server, checked every 12 h |
+| Update (button) | Installs it |
 | Refresh server list (button) | Looks for labelled containers |
-| Check for updates (button) | Refreshes image information |
 | State, Uptime, Image (sensor) | Container details |
 | CPU, RAM, RAM usage, Network, Disk (sensor) | Live stats of a running server (WebSocket), disabled by default |
 

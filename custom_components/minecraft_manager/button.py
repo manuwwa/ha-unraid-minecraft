@@ -5,7 +5,7 @@ from .entity import ManagerEntity
 
 async def async_setup_entry(hass, entry, add):
     add([RefreshServers(entry.runtime_data, "refresh"),
-         CheckUpdates(entry.runtime_data, "check")])
+         UpdateServer(entry.runtime_data, "install")])
 
 
 class RefreshServers(ManagerEntity, ButtonEntity):
@@ -19,8 +19,12 @@ class RefreshServers(ManagerEntity, ButtonEntity):
         await self.coordinator.refresh_servers()
 
 
-class CheckUpdates(ManagerEntity, ButtonEntity):
-    _attr_icon = "mdi:refresh"
+class UpdateServer(ManagerEntity, ButtonEntity):
+    _attr_icon = "mdi:update"
+
+    @property
+    def available(self):
+        return super().available and self.coordinator.update_available is True
 
     async def async_press(self):
-        await self.coordinator.check_updates()
+        await self.coordinator.update_server()

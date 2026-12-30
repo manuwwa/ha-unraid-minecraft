@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+### Added
+- "Update available" sensor, checked in the background every 12 hours
+- "Update" button, active only when an update is available
+
+### Changed
+- The full server list is shown again; choosing another server while one is running raises an error
+
+### Removed
+- The update entity and the "Check for updates" button
+
+## 0.2.3 - 2026-12-30
+
+### Changed
+- A running server is selected automatically and the selection is locked until it stops
+
 ## 0.2.2 - 2026-12-30
 
 ### Added

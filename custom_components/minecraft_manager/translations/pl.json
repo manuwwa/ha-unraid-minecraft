@@ -23,17 +23,12 @@
         "name": "Zasilanie"
       }
     },
-    "update": {
-      "update": {
-        "name": "Aktualizacja"
-      }
-    },
     "button": {
-      "check": {
-        "name": "Sprawdź aktualizacje"
-      },
       "refresh": {
         "name": "Odśwież listę serwerów"
+      },
+      "install": {
+        "name": "Aktualizuj"
       }
     },
     "sensor": {
@@ -65,6 +60,11 @@
       },
       "image": {
         "name": "Obraz"
+      }
+    },
+    "binary_sensor": {
+      "update_available": {
+        "name": "Dostępna aktualizacja"
       }
     }
   }

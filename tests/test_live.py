@@ -105,3 +105,17 @@ def test_cpu_stats(server):
     if server["state"] != "RUNNING":
         pytest.skip("server is not running")
     assert asyncio.run(_cpu(server["id"])) is not None
+
+
+def test_update_status(server, capsys):
+    """Read the cached flag only; refreshing digests would be a mutation."""
+    assert server, "container(id) returned nothing"
+    data = query(
+        "query ($id: PrefixedID!) { docker { container(id: $id) { isUpdateAvailable } } }",
+        {"id": server["id"]})
+    available = data["docker"]["container"]["isUpdateAvailable"]
+    with capsys.disabled():
+        print(f"\nisUpdateAvailable: {available}")
+    if available is None:
+        pytest.skip("Unraid has no update information for this container yet")
+    assert isinstance(available, bool)

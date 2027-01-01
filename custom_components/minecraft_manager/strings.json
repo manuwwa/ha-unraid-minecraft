@@ -3,13 +3,36 @@
     "step": {
       "user": {
         "data": {
-          "host": "Unraid IP address",
-          "api_key": "API key"
+          "host": "Unraid URL",
+          "api_key": "API key",
+          "trust_untrusted_certificates": "Trust untrusted certificates (at your own risk)"
+        },
+        "description": "Enter the full URL, e.g. https://unraid.example.com or http://192.168.1.10:8080. HTTP sends the API key without encryption.",
+        "data_description": {
+          "trust_untrusted_certificates": "HTTPS only. Disables certificate and hostname checks for HTTPS and WSS. Someone could impersonate Unraid and steal your API key."
+        }
+      },
+      "reconfigure": {
+        "title": "Change Unraid connection",
+        "description": "Enter the full URL, e.g. https://unraid.example.com or http://192.168.1.10:8080. HTTP sends the API key without encryption.\n\nLeave the API key blank to use the saved key.",
+        "data": {
+          "host": "Unraid URL",
+          "api_key": "API key",
+          "trust_untrusted_certificates": "Trust untrusted certificates (at your own risk)"
+        },
+        "data_description": {
+          "trust_untrusted_certificates": "HTTPS only. Disables certificate and hostname checks for HTTPS and WSS. Someone could impersonate Unraid and steal your API key."
         }
       }
     },
     "abort": {
-      "already_configured": "Already configured"
+      "already_configured": "Already configured",
+      "reconfigure_successful": "Connection settings updated"
+    },
+    "error": {
+      "invalid_url": "Enter an http:// or https:// URL without a path, username or password.",
+      "invalid_certificate": "Certificate verification failed. Check the hostname, certificate validity and issuer trust.",
+      "cannot_connect": "Cannot connect to the Unraid API. Check the URL, port and API key."
     }
   },
   "entity": {

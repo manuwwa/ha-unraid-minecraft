@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 - 2027-01-01
+
+- New setups require a full Unraid URL starting with `http://` or `https://`. HTTPS uses WSS for live stats and verifies the server certificate by default.
+- Setup and reconfiguration include an optional setting to trust untrusted certificates for HTTPS and WSS at your own risk.
+- Change the address and API key via Reconfigure without removing the integration. Connection settings are checked before saving.
+- Existing entries with a bare IP address or hostname keep using HTTP. Previously ignored `https://` prefixes now enable TLS. If certificate verification fails, use **Reconfigure** to update the address or certificate settings.
+
 ## 1.0.0 - 2026-12-30
 
 First stable release: server discovery, selection, start/stop, status, update check and read-only live tests.

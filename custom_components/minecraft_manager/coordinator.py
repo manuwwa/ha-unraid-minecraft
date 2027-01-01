@@ -1,18 +1,18 @@
 import asyncio
-import json
 import logging
 import re
-import time
 from datetime import timedelta
 
-from aiohttp import ClientError, ClientTimeout
+from aiohttp import ClientError
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, LABEL
-from .queries import DISCOVER, STATS, STATUS_FIELDS
+from .address import server_url
+from .api import UnraidClient
+from .const import CONF_TRUST_UNTRUSTED, DOMAIN, LABEL
+from .queries import STATS, STATUS_FIELDS
 
 _LOGGER = logging.getLogger(__name__)
 INTERVAL = timedelta(seconds=60)
@@ -33,10 +33,11 @@ class Manager(DataUpdateCoordinator):
     def __init__(self, hass, entry):
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
                          update_interval=INTERVAL)
-        host = entry.data["host"].strip().split("://")[-1].split("/")[0]
-        self.url = f"http://{host}/graphql"
-        self.key = entry.data["api_key"]
-        self.session = async_get_clientsession(hass)
+        server = server_url(entry.data["host"], legacy=True)
+        self.api = UnraidClient(
+            async_get_clientsession(hass), server, entry.data["api_key"],
+            trust_untrusted=entry.data.get(CONF_TRUST_UNTRUSTED, False),
+        )
         self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
         self.servers = {}  # name -> container id, filled by discover()
         self.selected = None
@@ -58,42 +59,13 @@ class Manager(DataUpdateCoordinator):
     async def save(self):
         await self.store.async_save({"servers": self.servers, "selected": self.selected})
 
-    async def gql(self, query, variables=None, timeout=30, partial=False):
-        _LOGGER.debug("Request to %s: %s variables=%s", self.url, query, variables)
-        started = time.monotonic()
-        try:
-            async with self.session.post(
-                self.url, json={"query": query, "variables": variables or {}},
-                headers={"x-api-key": self.key}, timeout=ClientTimeout(total=timeout),
-            ) as response:
-                status, text = response.status, await response.text()
-        except (ClientError, TimeoutError) as err:
-            _LOGGER.warning("Request failed after %.1f s: %s %s, query: %s",
-                            time.monotonic() - started, type(err).__name__, err, query)
-            raise
-        _LOGGER.debug("Response %s in %.1f s: %s",
-                      status, time.monotonic() - started, text[:2000])
-        try:
-            body = json.loads(text)
-            data, errors = body.get("data"), body.get("errors")
-        except (ValueError, AttributeError) as err:
-            raise HomeAssistantError(f"HTTP {status}, not a GraphQL response: {text[:200]}") from err
-        if errors:
-            messages = "; ".join(str(e.get("message")) for e in errors)
-            _LOGGER.warning("API errors (HTTP %s): %s, query: %s", status, messages, query)
-            if not (partial and data):
-                raise HomeAssistantError(messages)
-        elif status >= 400 or data is None:
-            raise HomeAssistantError(f"HTTP {status}: {text[:200]}")
-        return data
-
     async def discover(self):
         """List all containers once and remember the labelled ones."""
-        data = await self.gql(DISCOVER, timeout=60)
-        self.servers = {c["labels"][LABEL]: c["id"] for c in data["docker"]["containers"]
+        containers = await self.api.containers()
+        self.servers = {c["labels"][LABEL]: c["id"] for c in containers
                         if (c.get("labels") or {}).get(LABEL)}
         _LOGGER.info("Discovery: %d containers, labelled: %s",
-                     len(data["docker"]["containers"]), list(self.servers) or "none")
+                     len(containers), list(self.servers) or "none")
         if not self.servers:
             _LOGGER.warning("No container has the '%s' label", LABEL)
         if self.selected not in self.servers:
@@ -109,7 +81,7 @@ class Manager(DataUpdateCoordinator):
         fields = " ".join(f"s{i}: container(id: $id{i}) {{ {STATUS_FIELDS} }}"
                           for i in range(len(names)))
         try:
-            data = await self.gql(
+            data = await self.api.gql(
                 f"query ({args}) {{ docker {{ {fields} }} }}",
                 {f"id{i}": self.servers[n] for i, n in enumerate(names)}, partial=True)
             result = {n: data["docker"][f"s{i}"] for i, n in enumerate(names)}
@@ -132,12 +104,7 @@ class Manager(DataUpdateCoordinator):
         wanted = server["id"].split(":")[-1]
         try:
             async with asyncio.timeout(8):
-                async with self.session.ws_connect(
-                    self.url.replace("http", "ws", 1),
-                    protocols=("graphql-transport-ws",),
-                ) as ws:
-                    await ws.send_json({"type": "connection_init",
-                                        "payload": {"x-api-key": self.key}})
+                async with self.api.stats_connection() as ws:
                     async for msg in ws:
                         message = msg.json()
                         if message["type"] == "connection_ack":
@@ -182,14 +149,14 @@ class Manager(DataUpdateCoordinator):
             return
         ids = list(self.servers.values())
         try:
-            await self.gql("mutation { refreshDockerDigests }", timeout=180)
+            await self.api.gql("mutation { refreshDockerDigests }", timeout=180)
         except ERRORS as err:
             _LOGGER.warning("Could not refresh image digests: %s %s", type(err).__name__, err)
         args = ", ".join(f"$id{i}: PrefixedID!" for i in range(len(ids)))
         fields = " ".join(f"s{i}: container(id: $id{i}) {{ isUpdateAvailable }}"
                           for i in range(len(ids)))
         try:
-            data = await self.gql(f"query ({args}) {{ docker {{ {fields} }} }}",
+            data = await self.api.gql(f"query ({args}) {{ docker {{ {fields} }} }}",
                                   {f"id{i}": x for i, x in enumerate(ids)},
                                   timeout=120, partial=True)
             for i, container_id in enumerate(ids):
@@ -206,7 +173,7 @@ class Manager(DataUpdateCoordinator):
         return self.updates.get(self.server["id"]) if self.server else None
 
     async def action(self, action, container_id, timeout=90):
-        await self.gql(
+        await self.api.gql(
             f"mutation ($id: PrefixedID!) {{ docker {{ {action}(id: $id) {{ id }} }} }}",
             {"id": container_id}, timeout)
 

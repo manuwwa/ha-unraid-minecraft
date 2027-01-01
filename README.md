@@ -7,7 +7,7 @@ It creates one device where you pick a server from a list and control it. Only o
 
 ## Requirements
 - Home Assistant with network access to Unraid
-- Unraid with the GraphQL API enabled (`http://<ip>/graphql`)
+- Unraid with the GraphQL API enabled at `/graphql`
 - An API key allowed to read, start, stop and update Docker containers
 
 ## Unraid setup
@@ -33,7 +33,18 @@ Copy `custom_components/minecraft_manager` to `/config/custom_components/` and r
 
 ## Configuration
 1. Settings -> Devices & services -> **Add integration** -> Minecraft Server Manager.
-2. Enter the Unraid IP address and API key.
+2. Enter the full Unraid URL and API key. Use `https://unraid.example.com` or include a custom port, e.g. `https://unraid.example.com:8443`. The integration adds `/graphql` and checks access before saving.
+
+HTTPS uses WSS for live stats. By default, Home Assistant verifies the certificate and hostname. Use the final server URL directly as API requests do not follow redirects. There is no automatic fallback to HTTP.
+
+For a self-signed certificate, you can enable **Trust untrusted certificates (at your own risk)** during setup or reconfiguration. This disables certificate and hostname checks for HTTPS and WSS for this entry. Traffic remains encrypted, but an attacker could impersonate Unraid and obtain your API key. The option is off by default and resets when you save an HTTP URL.
+
+If your server only supports HTTP, explicitly enter e.g. `http://192.168.1.10`. HTTP and WS send the API key without encryption. Use them only on a trusted network.
+
+### Upgrading from 1.0.0 or earlier
+Existing IP addresses and hostnames without a scheme keep using HTTP. Earlier versions ignored even an explicit `https://` prefix. Such entries now use HTTPS with certificate verification enabled by default.
+
+To change the protocol, hostname or port, open **Settings → Devices & services → Minecraft Server Manager → ⋮ → Reconfigure** on the existing entry. Leave the key blank to reuse it. This keeps the device, entities and saved server selection. If validation fails, the previous settings remain in place.
 
 After adding, removing or editing a container, press **Refresh server list**. Status is polled every 60 s.
 
@@ -55,7 +66,6 @@ English and Polish (`translations/`).
 
 ## Notes
 - Updates cover the Docker image, not the modpack version.
-- The connection uses HTTP, so the API key is sent unencrypted. Use it on a trusted network only.
 - For player count, use the built-in Minecraft Server integration.
 
 ## Troubleshooting
@@ -71,11 +81,10 @@ logger:
 Stable since 1.0.0.
 
 ## Releasing
-Bump `version` in `manifest.json`, commit, then `git tag v0.1.0 && git push origin main v0.1.0`.
-The repository is mirrored to GitHub, where a workflow publishes the release.
+Update `version` in `manifest.json` and add a matching section to `CHANGELOG.md`. Commit the changes, tag that commit with the version prefixed by `v` (e.g. `v1.2.0`), and push both `main` and the tag. Publish a GitHub release for that tag using the matching changelog section.
 
 ## Testing
-The tests in `tests/` run against a real Unraid server and are **read-only**: they send only queries and one stats subscription, and the test client refuses mutations.
+Address tests run offline. Configuration flow tests also run if `homeassistant` is installed (use `python -m pytest`). The live tests in `tests/test_live.py` run against a real Unraid server and are **read-only**: they send only queries and one stats subscription, and the test client refuses mutations.
 
 1. Create a **separate API key with Docker read permission only** (Settings -> Management Access -> API Keys). This is what really protects the server.
 2. Make sure at least one container has the `ha_minecraft` label and is running (tests never start it).
@@ -92,7 +101,7 @@ pytest -v
 
 | Variable | Meaning |
 |---|---|
-| `UNRAID_URL` | IP or `host:port` of Unraid |
+| `UNRAID_URL` | Unraid URL, e.g. `https://unraid.example.com` (bare hosts still use HTTP) |
 | `UNRAID_API_KEY` | the read-only key |
 | `UNRAID_CONTAINER_ID` | Docker ID of a server; optional (the first labelled one is used if empty) |
 

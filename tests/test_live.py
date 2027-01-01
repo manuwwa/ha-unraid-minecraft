@@ -11,7 +11,9 @@ SOURCE = Path(__file__).parents[1] / "custom_components" / "minecraft_manager"
 Q = runpy.run_path(str(SOURCE / "queries.py"))
 LABEL = runpy.run_path(str(SOURCE / "const.py"))["LABEL"]
 
-HOST = os.getenv("UNRAID_URL", "").split("://")[-1].split("/")[0]
+ADDRESS = runpy.run_path(str(SOURCE / "address.py"))
+HOST = os.getenv("UNRAID_URL", "")
+SERVER = ADDRESS["server_url"](HOST, legacy=True) if HOST else None
 KEY = os.getenv("UNRAID_API_KEY", "")
 WANTED = os.getenv("UNRAID_CONTAINER_ID", "")
 
@@ -27,7 +29,7 @@ async def _query(document, variables):
     assert_read_only(document)
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60)) as session:
         async with session.post(
-            f"http://{HOST}/graphql", json={"query": document, "variables": variables},
+            SERVER / "graphql", allow_redirects=False, json={"query": document, "variables": variables},
             headers={"x-api-key": KEY},
         ) as response:
             body = await response.json(content_type=None)
@@ -44,8 +46,10 @@ async def _cpu(container_id):
     async with asyncio.timeout(20):
         async with aiohttp.ClientSession() as session:
             async with session.ws_connect(
-                f"ws://{HOST}/graphql", protocols=("graphql-transport-ws",)
+                ADDRESS["stats_url"](SERVER), protocols=("graphql-transport-ws",)
             ) as ws:
+                if SERVER.scheme == "https" and not ws.get_extra_info("ssl_object"):
+                    raise RuntimeError("Insecure WebSocket redirect")
                 await ws.send_json({"type": "connection_init", "payload": {"x-api-key": KEY}})
                 async for msg in ws:
                     message = msg.json()

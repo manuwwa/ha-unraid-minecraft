@@ -3,13 +3,36 @@
     "step": {
       "user": {
         "data": {
-          "host": "Adres IP Unraida",
-          "api_key": "Klucz API"
+          "host": "Adres URL Unraida",
+          "api_key": "Klucz API",
+          "trust_untrusted_certificates": "Ufaj niezaufanym certyfikatom (na własne ryzyko)"
+        },
+        "description": "Podaj pełny adres, np. https://unraid.example.com lub http://192.168.1.10:8080. Przy HTTP klucz API jest przesyłany bez szyfrowania.",
+        "data_description": {
+          "trust_untrusted_certificates": "Tylko dla HTTPS. Wyłącza sprawdzanie certyfikatu i nazwy serwera dla HTTPS i WSS. Ktoś może podszyć się pod Unraida i przejąć klucz API."
+        }
+      },
+      "reconfigure": {
+        "title": "Zmień połączenie z Unraidem",
+        "description": "Podaj pełny adres, np. https://unraid.example.com lub http://192.168.1.10:8080. Przy HTTP klucz API jest przesyłany bez szyfrowania.\n\nPozostaw pole klucza API puste, aby użyć zapisanego klucza.",
+        "data": {
+          "host": "Adres URL Unraida",
+          "api_key": "Klucz API",
+          "trust_untrusted_certificates": "Ufaj niezaufanym certyfikatom (na własne ryzyko)"
+        },
+        "data_description": {
+          "trust_untrusted_certificates": "Tylko dla HTTPS. Wyłącza sprawdzanie certyfikatu i nazwy serwera dla HTTPS i WSS. Ktoś może podszyć się pod Unraida i przejąć klucz API."
         }
       }
     },
     "abort": {
-      "already_configured": "Już skonfigurowano"
+      "already_configured": "Już skonfigurowano",
+      "reconfigure_successful": "Zmieniono ustawienia połączenia"
+    },
+    "error": {
+      "invalid_url": "Podaj adres z http:// lub https://, bez ścieżki, loginu i hasła.",
+      "invalid_certificate": "Nie można zweryfikować certyfikatu. Sprawdź jego ważność, nazwę serwera i zaufanie do wystawcy.",
+      "cannot_connect": "Nie można połączyć się z API Unraida. Sprawdź adres, port i klucz API."
     }
   },
   "entity": {
